@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -107,6 +108,14 @@ def main():
     print("\n分析完成")
     print(f"报告保存位置：{path}")
     print(f"项目状态：outputs/projects/{state.run_id}/state.json")
+
+    if os.getenv("TEAMMATE_AUTOPUBLISH") == "1":
+        try:
+            from scripts.publish_results import publish_latest
+
+            publish_latest()
+        except Exception as exc:
+            print(f"成果自动上传失败：{exc}")
 
 
 if __name__ == "__main__":
