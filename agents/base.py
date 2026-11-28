@@ -9,6 +9,7 @@ from core.contracts import (
     ProjectState,
     IssueStatus,
 )
+from tools.base import ToolRegistry
 
 
 def text_of(result: AgentResult | None) -> str:
@@ -17,12 +18,14 @@ def text_of(result: AgentResult | None) -> str:
 
 
 MAX_PARSE_ATTEMPTS = 3
+MAX_TOOL_STEPS = 6
 
 
 class BaseAgent(ABC):
     name: AgentName
     system_prompt: str
     json_mode: bool = False
+    tools: ToolRegistry | None = None
 
     @abstractmethod
     def build_user_prompt(self, state: ProjectState) -> str:
@@ -49,14 +52,19 @@ class BaseAgent(ABC):
         )
 
     def run(self, state: ProjectState, llm: LLM) -> AgentResult:
-        user_prompt = self.build_user_prompt(state)
+        messages = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": self.build_user_prompt(state)},
+        ]
+        tool_steps = 0
+        parse_attempts = 0
         last_error: ValidationError | None = None
 
-        for attempt in range(1, MAX_PARSE_ATTEMPTS + 1):
+        while True:
             try:
-                resp = llm.generate(
-                    self.system_prompt,
-                    user_prompt,
+                resp = llm.chat(
+                    messages,
+                    tools=self.tools.schemas() if self.tools else None,
                     json_mode=self.json_mode,
                 )
             except LLMError as exc:
@@ -66,17 +74,49 @@ class BaseAgent(ABC):
                     error=str(exc),
                 )
 
+            if resp.tool_calls:
+                if self.tools is None:
+                    return AgentResult(
+                        agent=self.name,
+                        status=AgentRunStatus.FAILED,
+                        error="模型请求了未注册的工具",
+                    )
+                if tool_steps >= MAX_TOOL_STEPS:
+                    return AgentResult(
+                        agent=self.name,
+                        status=AgentRunStatus.FAILED,
+                        error=f"工具调用超过 {MAX_TOOL_STEPS} 步，已中止",
+                    )
+
+                messages.append(
+                    resp.message or {"role": "assistant", "content": resp.text}
+                )
+                for call in resp.tool_calls:
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": call.id,
+                        "content": self.tools.execute(
+                            call.name, call.arguments
+                        ),
+                    })
+                tool_steps += 1
+                continue
+
             try:
                 structured = self.parse(resp.text, state)
             except ValidationError as exc:
                 last_error = exc
-                if attempt == MAX_PARSE_ATTEMPTS:
+                parse_attempts += 1
+                if parse_attempts >= MAX_PARSE_ATTEMPTS:
                     break
-                user_prompt = (
-                    f"{self.build_user_prompt(state)}\n\n"
-                    f"上一次输出未通过结构校验，错误如下：\n{exc}\n"
-                    "请修正上述字段后，重新只输出合法 JSON。"
-                )
+                messages.append({"role": "assistant", "content": resp.text})
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        f"上一次输出未通过结构校验，错误如下：\n{exc}\n"
+                        "请修正上述字段后，重新只输出合法 JSON。"
+                    ),
+                })
                 continue
 
             return AgentResult(
