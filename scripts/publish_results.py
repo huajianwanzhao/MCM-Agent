@@ -7,8 +7,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _run(args: list[str], cwd: Path | None = None) -> None:
-    subprocess.run(args, cwd=cwd, check=True)
+def _run(args: list[str], cwd: Path | None = None, quiet: bool = False) -> None:
+    subprocess.run(
+        args,
+        cwd=cwd,
+        check=True,
+        stdout=subprocess.DEVNULL if quiet else None,
+    )
 
 
 def publish_latest(remote: str = "origin") -> None:
@@ -24,6 +29,7 @@ def publish_latest(remote: str = "origin") -> None:
     report = reports[-1]
 
     worktree = Path(tempfile.mkdtemp(prefix="teammate-results-"))
+    branch = f"results-{os.getpid()}"
     try:
         subprocess.run(
             ["git", "fetch", remote, "results"],
@@ -44,8 +50,8 @@ def publish_latest(remote: str = "origin") -> None:
         else:
             _run(["git", "worktree", "add", "--detach",
                   str(worktree), "HEAD"])
-            _run(["git", "checkout", "--orphan", "results"], cwd=worktree)
-            _run(["git", "rm", "-rf", "."], cwd=worktree)
+            _run(["git", "checkout", "--orphan", branch], cwd=worktree)
+            _run(["git", "rm", "-rf", "."], cwd=worktree, quiet=True)
 
         (worktree / "reports").mkdir(exist_ok=True)
         shutil.copy2(report, worktree / "reports" / report.name)
@@ -67,6 +73,12 @@ def publish_latest(remote: str = "origin") -> None:
             stderr=subprocess.DEVNULL,
         )
         shutil.rmtree(worktree, ignore_errors=True)
+        subprocess.run(
+            ["git", "branch", "-D", branch],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
 
 if __name__ == "__main__":
