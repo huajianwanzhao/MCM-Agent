@@ -7,6 +7,11 @@ on:
         description: "美赛题目（可多行粘贴）"
         required: true
         type: string
+      problem_dir:
+        description: "仓库内的附件目录（可选，如 problems/2024A）"
+        required: false
+        default: ""
+        type: string
       publish_results:
         description: "把报告提交到 results 分支"
         required: false
@@ -42,6 +47,7 @@ jobs:
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           PROBLEM: ${{ inputs.problem }}
+          TEAMMATE_PROBLEM_DIR: ${{ inputs.problem_dir }}
         run: |
           if [ -z "$PROBLEM" ]; then
             echo "题目不能为空"

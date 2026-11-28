@@ -90,6 +90,16 @@ class AgentResult(BaseModel):
     usage: Optional[dict[str, Any]] = None
 
 
+class AttachmentInfo(BaseModel):
+    name: str
+    path: str = Field(
+        description="相对题目目录的路径，例如 attachments/data.csv"
+    )
+    size: int = 0
+    kind: str = "other"
+    preview: str = ""
+
+
 class ReviewIssue(ContractModel):
     issue_id: str
 
@@ -134,6 +144,9 @@ class ProjectState(BaseModel):
 
     problem: str
     team_profile: str = ""
+
+    problem_dir: str = ""
+    attachments: list[AttachmentInfo] = Field(default_factory=list)
 
     phase: Phase = Phase.PROBLEM
 

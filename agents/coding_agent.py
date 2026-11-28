@@ -1,5 +1,6 @@
-from agents.base import BaseAgent, text_of
+from agents.base import BaseAgent, attachments_text, text_of
 from core.contracts import AgentName, ProjectState
+from tools.attachments import build_attachment_tools
 
 SYSTEM_PROMPT = """
 你是 TeamMate-MCM 的 Python 编程专家。
@@ -32,6 +33,11 @@ SYSTEM_PROMPT = """
 必须说明代码的输入和输出。
 不能虚构程序运行结果。
 
+附件使用：
+
+- 题目带附件时，先用 list_attachments 确认文件，再用 read_attachment 查看字段。
+- 生成的代码应直接读取附件路径，并说明输入文件、输出文件和运行方式。
+
 安全要求：
 
 你只负责生成和审查代码，不要要求系统自动执行未经人工检查的模型生成代码。
@@ -43,6 +49,14 @@ class CodingAgent(BaseAgent):
     name = AgentName.CODING
 
     system_prompt = SYSTEM_PROMPT
+
+    def run(self, state: ProjectState, llm):
+        self.tools = (
+            build_attachment_tools(state.problem_dir)
+            if state.problem_dir
+            else None
+        )
+        return super().run(state, llm)
 
     def build_user_prompt(self, state: ProjectState) -> str:
 
@@ -56,6 +70,10 @@ class CodingAgent(BaseAgent):
         美赛题目：
 
         {state.problem}
+
+        题目附件（代码可直接读取这些路径）：
+
+        {attachments_text(state)}
 
         数学建模方案：
 

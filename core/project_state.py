@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Optional
 
 from core.contracts import (
+    AttachmentInfo,
     ProjectStatus,
     ProjectState,
     Phase,
@@ -22,13 +23,20 @@ def get_state_path(run_id: str) -> Path:
     return get_project_dir(run_id)/"state.json"
 
 
-def create_project(problem: str, team_profile: str = "") -> ProjectState:
+def create_project(
+    problem: str,
+    team_profile: str = "",
+    problem_dir: str = "",
+    attachments: list[AttachmentInfo] | None = None,
+) -> ProjectState:
     """创建一个新的数学建模项目
     run_id由ProjectState自动生成"""
 
     state = ProjectState(
         problem=problem,
         team_profile=team_profile,
+        problem_dir=problem_dir,
+        attachments=attachments or [],
         phase=Phase.PROBLEM,
         status=ProjectStatus.DRAFT,
         review_round=0

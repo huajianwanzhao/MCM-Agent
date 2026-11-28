@@ -8,6 +8,7 @@ from agents.critic_agent import CriticAgent
 from core.contracts import (
     AgentName,
     AgentRunStatus,
+    AttachmentInfo,
     IssueStatus,
     Phase,
     ProjectState,
@@ -47,8 +48,17 @@ def load_team_profile() -> str:
     return path.read_text(encoding="utf-8")
 
 
-def solve(problem: str) -> ProjectState:
-    state = create_project(problem, load_team_profile())
+def solve(
+    problem: str,
+    problem_dir: str = "",
+    attachments: list[AttachmentInfo] | None = None,
+) -> ProjectState:
+    state = create_project(
+        problem,
+        load_team_profile(),
+        problem_dir,
+        attachments,
+    )
     state.status = ProjectStatus.RUNNING
     save_state(state)
 

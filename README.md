@@ -31,7 +31,8 @@ main.py
 agents/          Agent 实现与协调器
 core/            数据契约、状态持久化、knowledge 加载器
 knowledge/       论文写作范式、数据源目录、团队 profile
-tools/           工具层（World Bank 取数、白名单 URL 读取）
+tools/           工具层（World Bank 取数、白名单 URL 读取、附件读取）
+tests/           pytest 测试
 outputs/         运行产物（已 gitignore）
 main.py          交互入口
 config.py        .env 配置
@@ -50,7 +51,18 @@ cp .env.example .env
 python main.py
 ```
 
-按提示粘贴题目，单独一行输入 `END` 结束。
+按提示粘贴题目，单独一行输入 `END` 结束。随后可输入题目附件目录（直接回车跳过）。
+
+## 题目附件
+
+题目带附件时，把文件放在同一目录下，运行时输入该目录路径；也可以只放一个 `attachments/` 子目录，程序会优先扫描它。
+
+- 支持 CSV、TSV、XLSX、JSON、TXT/MD/YAML 预览，图片和 PDF 只登记不解析
+- 自动跳过隐藏文件、符号链接，最多 30 个文件
+- 附件清单和预览会进入四个 Agent 的 prompt
+- DataAgent / CodingAgent 还能调用 `list_attachments`、`read_attachment` 按需读取
+- 读取限制在题目目录内，路径越界会被拒绝
+- 非交互运行（如 CI）用环境变量 `TEAMMATE_PROBLEM_DIR` 指定目录
 
 ## 配置
 
@@ -79,11 +91,13 @@ DataAgent 当前可以调用：
 ## 测试
 
 ```bash
+pip install pytest
+python -m pytest tests/ -q
 python core/test_contracts.py
 python core/test_project_state.py
 ```
 
-两个脚本会在当前目录写入 `outputs/`，建议在临时目录运行。
+后两个脚本会在当前目录写入 `outputs/`，建议在临时目录运行。
 
 ## GitHub Actions
 
@@ -92,6 +106,7 @@ python core/test_project_state.py
 1. 在仓库 Settings → Secrets and variables → Actions 添加 `DEEPSEEK_API_KEY`
 2. 打开 Actions → **Run TeamMate-MCM** → Run workflow
 3. 粘贴题目，选择是否把报告提交到 `results` 分支
+4. 题目带附件时，先把文件提交到仓库（如 `problems/2024A/attachments/`），在 `problem_dir` 输入中填该目录
 4. 运行结束后：
    - `outputs/` 会作为 artifact 上传，可在本次 run 页面下载
    - 如果勾选发布，报告会提交到独立的 `results` 分支

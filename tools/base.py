@@ -28,6 +28,9 @@ class ToolRegistry:
     def schemas(self) -> list[dict[str, Any]]:
         return [tool.schema() for tool in self._tools.values()]
 
+    def merge(self, other: "ToolRegistry") -> "ToolRegistry":
+        return ToolRegistry([*self._tools.values(), *other._tools.values()])
+
     def execute(self, name: str, arguments: str) -> str:
         tool = self._tools.get(name)
         if tool is None:

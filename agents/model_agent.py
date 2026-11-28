@@ -1,4 +1,4 @@
-from agents.base import BaseAgent
+from agents.base import BaseAgent, attachments_text
 from core.contracts import AgentName, ProjectState
 from core.knowledge import load_knowledge
 
@@ -71,6 +71,10 @@ class ModelAgent(BaseAgent):
         美赛题目：
 
         {state.problem}
+
+        题目附件：
+
+        {attachments_text(state)}
 
         上一轮审查意见（逐条回应，不采纳要说明理由）：
 

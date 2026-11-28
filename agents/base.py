@@ -9,12 +9,18 @@ from core.contracts import (
     ProjectState,
     IssueStatus,
 )
+from core.attachments import manifest_text
 from tools.base import ToolRegistry
 
 
 def text_of(result: AgentResult | None) -> str:
     """取上一个Agent的正文；还没跑完就返回占位符"""
     return result.raw_text if result else "（还未生成）"
+
+
+def attachments_text(state: ProjectState) -> str:
+    """把题目附件清单和预览拼成 prompt 片段。"""
+    return manifest_text(state.problem_dir, state.attachments)
 
 
 MAX_PARSE_ATTEMPTS = 3

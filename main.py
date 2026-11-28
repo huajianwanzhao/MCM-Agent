@@ -1,9 +1,11 @@
 import os
+import sys
 from datetime import datetime
 from pathlib import Path
 
 from agents.coordinator import solve
-from core.contracts import AgentResult, ProjectState
+from core.attachments import scan_attachments
+from core.contracts import AgentResult, AttachmentInfo, ProjectState
 
 
 def _text(result: AgentResult | None) -> str:
@@ -38,6 +40,20 @@ def _issue_table(state: ProjectState) -> str:
     return "\n".join(lines)
 
 
+def _attachment_table(state: ProjectState) -> str:
+    if not state.attachments:
+        return "(无)"
+    lines = [
+        "| 文件 | 类型 | 大小 (bytes) |",
+        "|---|---|---|",
+    ]
+    lines += [
+        f"| {item.path} | {item.kind} | {item.size} |"
+        for item in state.attachments
+    ]
+    return "\n".join(lines)
+
+
 def save_report(state: ProjectState) -> Path:
     output_dir = Path("outputs")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -50,6 +66,7 @@ def save_report(state: ProjectState) -> Path:
 
     sections = [
         ("原始题目", state.problem),
+        ("题目附件", _attachment_table(state)),
         ("数学建模分析", _text(state.model)),
         ("数据分析", _text(state.data)),
         ("编程方案", _text(state.coding)),
@@ -85,6 +102,44 @@ def read_problem() -> str:
     return "\n".join(lines).strip()
 
 
+def read_problem_dir() -> str:
+    """附件目录：优先环境变量，其次交互输入；管道输入时跳过。"""
+    env_dir = os.getenv("TEAMMATE_PROBLEM_DIR", "").strip()
+    if env_dir:
+        return env_dir
+    if not sys.stdin.isatty():
+        return ""
+
+    print("\n题目附件目录（没有附件直接回车）：")
+    try:
+        return input().strip().strip('"').strip("'")
+    except EOFError:
+        return ""
+
+
+def load_attachments() -> tuple[str, list[AttachmentInfo]]:
+    raw = read_problem_dir()
+    if not raw:
+        return "", []
+
+    root = Path(raw).expanduser()
+    if not root.is_dir():
+        raise ValueError(f"附件目录不存在：{root}")
+
+    problem_dir = str(root.resolve())
+    attachments = scan_attachments(problem_dir)
+    if not attachments:
+        print("\n附件目录中没有可读取的文件")
+        return problem_dir, []
+
+    print(f"\n发现 {len(attachments)} 个附件：")
+    for item in attachments[:10]:
+        print(f"  - {item.path}（{item.kind}，{item.size} bytes）")
+    if len(attachments) > 10:
+        print(f"  ... 共 {len(attachments)} 个")
+    return problem_dir, attachments
+
+
 def main():
     print("=" * 50)
     print("          TeamMate-MCM")
@@ -98,7 +153,8 @@ def main():
 
     try:
 
-        state = solve(problem)
+        problem_dir, attachments = load_attachments()
+        state = solve(problem, problem_dir, attachments)
         path = save_report(state)
 
     except Exception as e:

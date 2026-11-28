@@ -1,6 +1,7 @@
-from agents.base import BaseAgent, text_of
+from agents.base import BaseAgent, attachments_text, text_of
 from core.contracts import AgentName, ProjectState
 from core.knowledge import load_knowledge
+from tools.attachments import build_attachment_tools
 from tools.data import DATA_TOOLS
 
 SYSTEM_PROMPT = """
@@ -39,6 +40,7 @@ C. 为演示模型而假设的模拟数据
 
 # 工具使用
 
+- 题目带附件时，先用 list_attachments 看清单，再用 read_attachment 读取预览；附件优先于外部数据。
 - 需要具体数据时，先调用 worldbank_search_indicators 找指标代码，再调用 worldbank_indicator 取数。
 - 需要其他公开数据时用 fetch_url，只能访问白名单域名。
 - 工具返回 error 时不要假装成功；换源，或把数据集标为 unavailable / simulated。
@@ -52,6 +54,15 @@ class DataAgent(BaseAgent):
     system_prompt = SYSTEM_PROMPT
     tools = DATA_TOOLS
 
+    def run(self, state: ProjectState, llm):
+        if state.problem_dir:
+            self.tools = DATA_TOOLS.merge(
+                build_attachment_tools(state.problem_dir)
+            )
+        else:
+            self.tools = DATA_TOOLS
+        return super().run(state, llm)
+
     def build_user_prompt(self, state: ProjectState) -> str:
         return f"""
         团队情况：
@@ -61,6 +72,10 @@ class DataAgent(BaseAgent):
         美赛题目：
 
         {state.problem}
+
+        题目附件（优先使用；可用 list_attachments / read_attachment 查看）：
+
+        {attachments_text(state)}
 
         数学建模方案：
 

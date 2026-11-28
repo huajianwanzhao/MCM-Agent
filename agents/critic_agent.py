@@ -1,4 +1,4 @@
-from agents.base import BaseAgent, text_of
+from agents.base import BaseAgent, attachments_text, text_of
 from pydantic import BaseModel, Field, field_validator
 from core.contracts import (
     AgentName,
@@ -151,6 +151,10 @@ class CriticAgent(BaseAgent):
 
     {state.problem}
 
+    题目附件：
+
+    {attachments_text(state)}
+
     数学建模方案：
 
     {text_of(state.model)}
@@ -166,6 +170,7 @@ class CriticAgent(BaseAgent):
     历史问题（revised 的请复核是否真的修复；open 的请继续追踪；resolved 的已确认，不必再报）：
     {history}
 
+    审查时核对数据使用与附件是否一致。
     请进行独立审查,按JSON 格式输出。
   """
 
